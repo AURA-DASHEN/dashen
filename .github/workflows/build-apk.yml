@@ -1,0 +1,43 @@
+name: Build Standalone Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install & Build Web App
+        run: |
+          npm install
+          npm run build
+
+      - name: Wrap with Capacitor Android
+        run: |
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "Blaze" "com.aura.blaze" --web-dir=dist
+          npx cap add android
+          npx cap sync
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload Standalone APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Blaze-Standalone-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
