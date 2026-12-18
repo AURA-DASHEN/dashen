@@ -1,0 +1,16 @@
+name = "blaze-api"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+MODEL = "claude-sonnet-5-5"        # swap models here, no app update needed
+DAILY_LIMIT_PER_DEVICE = "40"      # messages per install per day
+DAILY_LIMIT_PER_IP = "80"          # messages per IP per day
+DAILY_LIMIT_GLOBAL = "3000"        # hard cap on your total daily spend
+ALLOWED_ORIGIN = "*"
+
+# Recommended: counters for the limits above.
+# Create with:  npx wrangler kv namespace create LIMITS   then paste the id:
+# [[kv_namespaces]]
+# binding = "LIMITS"
+# id = "PASTE_ID_HERE"

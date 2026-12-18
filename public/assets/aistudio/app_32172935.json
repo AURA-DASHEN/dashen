@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Blaze",
+    "slug": "blaze-by-aura",
+    "version": "1.27.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#04040E",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#04040E"
+    },
+    "android": {
+      "package": "com.aura.blaze",
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#04040E"
+      },
+      "permissions": ["INTERNET"]
+    }
+  }
+}

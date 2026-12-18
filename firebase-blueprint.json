@@ -1,0 +1,338 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Registered Blaze by Aura user profile, verified Gmail record, subscription tier, activity telemetry, and synced workspace state.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "gmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "themeId": {
+          "type": "string",
+          "enum": ["gold", "fire", "ocean", "void"],
+          "maxLength": 16
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["en", "es", "fr", "pt"],
+          "maxLength": 8
+        },
+        "soundEnabled": {
+          "type": "boolean"
+        },
+        "isPro": {
+          "type": "boolean"
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "lastActivity": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "activityCount": {
+          "type": "integer"
+        },
+        "profile": {
+          "type": "object"
+        },
+        "vibe": {
+          "type": "object",
+          "description": "User edge/ball-knowledge/taste map and 7-answer worthiness evaluation fields (up to 20 keys)."
+        },
+        "goals": {
+          "type": "array"
+        },
+        "sprintTasks": {
+          "type": "array"
+        },
+        "loungeMessages": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "gmail",
+        "themeId",
+        "lang",
+        "soundEnabled",
+        "isPro",
+        "subscriptionStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ConversationSession": {
+      "title": "ConversationSession",
+      "description": "Cloud-synced Blaze coaching conversation belonging to a specific user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "messages": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "pinned", "messages", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator lookup document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "maxLength": 16
+        },
+        "addedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "addedBy", "createdAt", "updatedAt"]
+    },
+    "AdminInvite": {
+      "title": "AdminInvite",
+      "description": "Pre-authorized admin Gmail record keyed by lowercase SHA-256 hex digest of the email.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "maxLength": 16
+        },
+        "addedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "addedByEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "addedBy", "addedByEmail", "createdAt", "updatedAt"]
+    },
+    "PaymentRequest": {
+      "title": "PaymentRequest",
+      "description": "User-submitted $20/mo Pro payment proof awaiting Admin verification before unlocking Pro access.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "amountUsd": {
+          "type": "integer"
+        },
+        "method": {
+          "type": "string",
+          "enum": ["stripe_link", "paypal", "upi", "cashapp", "bank_transfer"],
+          "maxLength": 32
+        },
+        "reference": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "maxLength": 20
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "amountUsd",
+        "method",
+        "reference",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BillingConfig": {
+      "title": "BillingConfig",
+      "description": "Owner-configured real payment receiving destinations displayed during Pro checkout.",
+      "type": "object",
+      "properties": {
+        "stripePaymentLink": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "paypalLink": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "upiId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "cashAppTag": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "bankInstructions": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserAccount"
+      },
+      "description": "Stores user account, verified Gmail address, subscription status, activity summary, and workspace preferences."
+    },
+    "/users/{userId}/conversations/{convId}": {
+      "schema": {
+        "$ref": "#/entities/ConversationSession"
+      },
+      "description": "Stores cloud-synced coaching conversations owned by the user."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminRecord"
+      },
+      "description": "Stores active administrator records keyed by Firebase Auth UID."
+    },
+    "/adminInvites/{inviteId}": {
+      "schema": {
+        "$ref": "#/entities/AdminInvite"
+      },
+      "description": "Stores admin Gmail authorizations keyed by SHA-256 hex of lowercase email."
+    },
+    "/paymentRequests/{requestId}": {
+      "schema": {
+        "$ref": "#/entities/PaymentRequest"
+      },
+      "description": "Stores $20/mo payment verification submissions requiring Admin approval before Pro activation."
+    },
+    "/appConfig/{configId}": {
+      "schema": {
+        "$ref": "#/entities/BillingConfig"
+      },
+      "description": "Stores owner-configured payment receiving methods for Pro Access."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Blaze",
+  "description": "Blaze by Aura — Your personal mentor in the voice of your future self. Built for relentless execution.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

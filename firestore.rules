@@ -1,0 +1,339 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasVerifiedEmailString() {
+      return isVerifiedUser() && 'email' in request.auth.token && request.auth.token.email is string;
+    }
+
+    function myEmailHash() {
+      return hashing.sha256(request.auth.token.email.lower()).toHexString().lower();
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        (hasVerifiedEmailString() && request.auth.token.email.lower() == 'hairunisha29@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprint: UserAccount
+    function isValidUser(data) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'email', 'gmail', 'themeId', 'lang',
+        'soundEnabled', 'isPro', 'subscriptionStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'gmail', 'photoURL', 'themeId', 'lang',
+        'soundEnabled', 'isPro', 'subscriptionStatus', 'lastActivity', 'activityCount',
+        'profile', 'vibe', 'goals', 'sprintTasks', 'loungeMessages',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.displayName is string && data.displayName.size() <= 120 &&
+      data.email is string && data.email.size() <= 160 &&
+      data.gmail is string && data.gmail.size() <= 160 &&
+      (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 400)) &&
+      data.themeId is string && data.themeId.size() <= 16 && data.themeId in ['gold', 'fire', 'ocean', 'void'] &&
+      data.lang is string && data.lang.size() <= 8 && data.lang in ['en', 'es', 'fr', 'pt'] &&
+      data.soundEnabled is bool &&
+      data.isPro is bool &&
+      data.subscriptionStatus is string && data.subscriptionStatus.size() <= 60 &&
+      (!('lastActivity' in data) || (data.lastActivity is string && data.lastActivity.size() <= 180)) &&
+      (!('activityCount' in data) || (data.activityCount is int && data.activityCount >= 0 && data.activityCount <= 1000000)) &&
+      (!('profile' in data) || (data.profile is map && data.profile.size() <= 14)) &&
+      (!('vibe' in data) || (data.vibe is map && data.vibe.size() <= 20)) &&
+      (!('goals' in data) || (data.goals is list && data.goals.size() <= 25 && (data.goals.size() == 0 || data.goals[0] is map))) &&
+      (!('sprintTasks' in data) || (data.sprintTasks is list && data.sprintTasks.size() <= 60 && (data.sprintTasks.size() == 0 || data.sprintTasks[0] is map))) &&
+      (!('loungeMessages' in data) || (data.loungeMessages is list && data.loungeMessages.size() <= 40 && (data.loungeMessages.size() == 0 || data.loungeMessages[0] is map))) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ConversationSession
+    function isValidConversation(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'pinned', 'messages', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly(['ownerId', 'title', 'pinned', 'messages', 'createdAt', 'updatedAt']) &&
+      isValidId(data.ownerId) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+      data.pinned is bool &&
+      data.messages is list && data.messages.size() <= 120 && (data.messages.size() == 0 || data.messages[0] is map) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: AdminRecord
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'addedBy', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'addedBy', 'createdAt', 'updatedAt']) &&
+      isValidId(data.uid) &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+      data.role is string && data.role.size() <= 16 && data.role == 'admin' &&
+      isValidId(data.addedBy) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: AdminInvite
+    function isValidAdminInvite(data) {
+      return data.keys().hasAll(['email', 'role', 'addedBy', 'addedByEmail', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly(['email', 'role', 'addedBy', 'addedByEmail', 'createdAt', 'updatedAt']) &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+      data.role is string && data.role.size() <= 16 && data.role == 'admin' &&
+      isValidId(data.addedBy) &&
+      data.addedByEmail is string && data.addedByEmail.size() >= 3 && data.addedByEmail.size() <= 160 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: PaymentRequest
+    function isValidPaymentRequest(data) {
+      return data.keys().hasAll([
+        'uid', 'email', 'displayName', 'amountUsd', 'method', 'reference', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'email', 'displayName', 'amountUsd', 'method', 'reference', 'note', 'status', 'reviewedBy', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+      data.amountUsd is int && data.amountUsd == 20 &&
+      data.method is string && data.method.size() <= 32 && data.method in ['stripe_link', 'paypal', 'upi', 'cashapp', 'bank_transfer'] &&
+      data.reference is string && data.reference.size() >= 4 && data.reference.size() <= 160 &&
+      (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
+      data.status is string && data.status.size() <= 20 && data.status in ['pending', 'approved', 'rejected'] &&
+      (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 160)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: BillingConfig
+    function isValidBillingConfig(data) {
+      return data.keys().hasAll(['updatedBy', 'updatedAt']) &&
+      data.keys().hasOnly([
+        'stripePaymentLink', 'paypalLink', 'upiId', 'cashAppTag', 'bankInstructions', 'updatedBy', 'updatedAt'
+      ]) &&
+      (!('stripePaymentLink' in data) || (data.stripePaymentLink is string && data.stripePaymentLink.size() <= 400)) &&
+      (!('paypalLink' in data) || (data.paypalLink is string && data.paypalLink.size() <= 240)) &&
+      (!('upiId' in data) || (data.upiId is string && data.upiId.size() <= 120)) &&
+      (!('cashAppTag' in data) || (data.cashAppTag is string && data.cashAppTag.size() <= 80)) &&
+      (!('bankInstructions' in data) || (data.bankInstructions is string && data.bankInstructions.size() <= 400)) &&
+      data.updatedBy is string && data.updatedBy.size() >= 3 && data.updatedBy.size() <= 160 &&
+      data.updatedAt is timestamp;
+    }
+
+    // Action predicates for UserAccount updates (non-admins CANNOT touch isPro or subscriptionStatus)
+    function isWorkspaceSyncAction(userId) {
+      return isOwner(userId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'themeId', 'lang', 'soundEnabled',
+          'lastActivity', 'activityCount', 'profile', 'vibe',
+          'goals', 'sprintTasks', 'loungeMessages', 'updatedAt'
+        ]);
+    }
+
+    function isAdminTierAction() {
+      return isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'isPro', 'subscriptionStatus', 'updatedAt'
+        ]);
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        isOwner(userId) &&
+        incoming().uid == userId &&
+        incoming().email == request.auth.token.email &&
+        incoming().gmail == request.auth.token.email &&
+        incoming().isPro == false &&
+        incoming().subscriptionStatus == 'Free Tier' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().gmail == existing().gmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isWorkspaceSyncAction(userId) ||
+          isAdminTierAction()
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /conversations/{convId} {
+        allow get: if isValidId(userId) && isValidId(convId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          (isOwner(userId) && resource.data.ownerId == request.auth.uid) ||
+          isAdmin()
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(convId) &&
+          isValidConversation(incoming()) &&
+          isOwner(userId) &&
+          incoming().ownerId == userId &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(convId) &&
+          isValidConversation(incoming()) &&
+          isOwner(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'pinned', 'messages', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(convId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (adminId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(adminId) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().uid == adminId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            adminId == request.auth.uid &&
+            hasVerifiedEmailString() &&
+            incoming().email.lower() == request.auth.token.email.lower() &&
+            exists(/databases/$(database)/documents/adminInvites/$(myEmailHash()))
+          )
+        );
+
+      allow update: if isAdmin() &&
+        isValidId(adminId) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+
+      allow delete: if isAdmin() &&
+        isValidId(adminId) &&
+        existing().email.lower() != 'hairunisha29@gmail.com';
+    }
+
+    match /adminInvites/{inviteId} {
+      allow get: if isVerifiedUser() && isValidId(inviteId) && (
+        isAdmin() ||
+        (hasVerifiedEmailString() && inviteId == myEmailHash())
+      );
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(inviteId) &&
+        isValidAdminInvite(incoming()) &&
+        incoming().addedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(inviteId) &&
+        isValidAdminInvite(incoming()) &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['addedBy', 'addedByEmail', 'role', 'updatedAt']);
+
+      allow delete: if isAdmin() &&
+        isValidId(inviteId) &&
+        existing().email.lower() != 'hairunisha29@gmail.com';
+    }
+
+    match /paymentRequests/{requestId} {
+      allow get: if isVerifiedUser() && isValidId(requestId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(requestId) &&
+        isValidPaymentRequest(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        hasVerifiedEmailString() &&
+        incoming().email.lower() == request.auth.token.email.lower() &&
+        incoming().amountUsd == 20 &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(requestId) &&
+        isValidPaymentRequest(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().amountUsd == existing().amountUsd &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedBy', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    match /appConfig/{configId} {
+      allow get: if isVerifiedUser() && isValidId(configId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(configId) &&
+        isValidBillingConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(configId) &&
+        isValidBillingConfig(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'stripePaymentLink', 'paypalLink', 'upiId', 'cashAppTag', 'bankInstructions', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}
